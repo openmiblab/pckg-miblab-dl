@@ -6,18 +6,22 @@ requires = ['setuptools>=61.2']
 
 [project]
 name = "miblab-dl"
-version = "0.0.19"
+version = "0.0.20"
 dependencies = [
   'platformdirs', 
   'numpy', 
   'scipy', 
   'tqdm',
   'nibabel', 
+  'torch', 
+  'tensorflow',
+  'tf_keras',
+  "monai", # version 1.3.2 used for training 
   'nnunetv2', 
   'TotalSegmentator', 
   'mrsegmentator',
-  'torch', 
-  "monai", # version 1.3.2 used for training 
+  'impact-seg-konfai',
+  'connected-components-3d', # patchwork dependency
   'vreg',
   'miblab-data', 
   'dbdicom',

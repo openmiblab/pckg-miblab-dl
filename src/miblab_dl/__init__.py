@@ -41,7 +41,9 @@ from miblab_dl.kidney_compartments_dixon import kidney_compartments_dixon, kidne
 from miblab_dl.rsf_dixon import rsf_dixon, rsf_dixon_batch
 from miblab_dl.wrap_totseg import totseg, totseg_nii, totseg_batch
 from miblab_dl.wrap_mrseg import mrseg, mrseg_nii, mrseg_batch
+from miblab_dl.wrap_impactseg import impactseg
 from miblab_dl.fatwatermap import fatwater
 from miblab_dl.fetch_data import fetch
 from miblab_dl.rsf_preproc import rsf_candidates
 from miblab_dl.data_loader import load_dixon_case, load_dixon_case_as_batch
+from miblab_dl.wrap_gnc_kidney import gnc_kidney

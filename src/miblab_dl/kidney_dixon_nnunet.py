@@ -5,7 +5,6 @@ import re
 import shutil
 
 import numpy as np
-import vreg
 import torch
 import nibabel as nib
 import scipy.ndimage as ndi
@@ -20,8 +19,8 @@ from miblab_dl.cache import get_cache_dir
 def _load_predictor(device=None, verbose=False):
     """Download the kidney model if needed and return an initialised predictor."""
 
-    _MODEL = 'nnunet_kidneys_v3.zip'
-    _MODEL_DOI = "24545951"
+    _MODEL = 'nnunet_kidneys_v5.zip'
+    _MODEL_DOI = "25308809"
 
     if verbose:
         print('Downloading model..')
@@ -73,9 +72,9 @@ def _to_nnunet(input_array, spacing):
 
 
 def kidney_dixon(input_array, spacing, device=None, verbose=False):
-    """Segment individual kidneys on coronal Dixon images.
+    """Segment individual kidneys on Dixon images.
 
-    This requires 4-channel coronal input data with out-phase images,
+    This requires 4-channel input data with out-phase images,
     in-phase images, water maps, and fat maps.
 
     Args:
@@ -90,8 +89,6 @@ def kidney_dixon(input_array, spacing, device=None, verbose=False):
         device (str, optional): Processor on which to run the
             computation. Defaults to "cuda" if available and "cpu"
             otherwise.
-        clear_cache (bool, optional): If True, remove the downloaded
-            model weights after the run. Defaults to False.
         verbose (bool, optional): If True, print logging messages.
             Defaults to False.
 
@@ -102,11 +99,6 @@ def kidney_dixon(input_array, spacing, device=None, verbose=False):
     Raises:
         ValueError: If `input_array` or `spacing` has the wrong shape.
     """
-    # The current model is trained with data incorrectly saved with spacing (1, 1, 1).
-    # In order to correct the error, the spacing must be set to this value at 
-    # inference as well. TODO: Retrain and remove this
-    spacing = (1.0, 1.0, 1.0)
-
     # Model is trained with out-phase, in-phase, fat and water, 
     # But the package convention uses water and fat, so needs to be swapped.
     out = input_array.copy()
@@ -148,27 +140,12 @@ def _swap_fat_water(src):
     return dst
 
 
-def _set_affine(src: str | Path, affine: np.ndarray) -> Path:
-    src_path = Path(src)
-    dst = src_path.parent / f"{src_path.name}_isotropic"
-    dst.mkdir(parents=True, exist_ok=True)
 
-    for file_path in src_path.iterdir():
-        if file_path.is_file() and (
-            file_path.name.endswith(".nii") or file_path.name.endswith(".nii.gz")
-        ):
-            vol = vreg.read_nifti(file_path)
-            new_vol = vreg.volume(vol.values, affine)
-            vreg.write_nifti(new_vol, dst / file_path.name)
-
-    return dst
-
-
-
-def kidney_dixon_batch(input_folder, output_folder, device=None,
-                          verbose=False,
-                          num_processes_preprocessing=3, num_processes_export=3):
-    """Segment individual kidneys on coronal Dixon images, for many cases on disk.
+def kidney_dixon_batch(
+        input_folder, output_folder, device=None, verbose=False,
+        num_processes_preprocessing=3, num_processes_export=3
+    ):
+    """Segment individual kidneys on Dixon images, from nifti data on disk.
 
     The input folder holds one set of four NIfTI files per case, named
     ``<case>_0000.nii.gz`` (out-phase), ``<case>_0001.nii.gz`` (in-phase),
@@ -202,12 +179,10 @@ def kidney_dixon_batch(input_folder, output_folder, device=None,
     output_folder = Path(output_folder)
     output_folder.mkdir(parents=True, exist_ok=True)
 
-    # The current model is trained with data incorrectly saved with spacing (1, 1, 1).
-    # In order to correct the error, the spacing must be set to this value at 
-    # inference as well. TODO: Retrain and remove this
-    input_folder_affine = _set_affine(input_folder, np.eye(4))
+    # Model is trained with out-phase, in-phase, fat and water, 
+    # But the package convention uses water and fat, so needs to be swapped.
+    input_folder_swap = _swap_fat_water(input_folder)
 
-    input_folder_swap = _swap_fat_water(input_folder_affine)
     predictor = _load_predictor(device, verbose)
 
     if verbose:
@@ -226,7 +201,6 @@ def kidney_dixon_batch(input_folder, output_folder, device=None,
             num_processes_preprocessing=num_processes_preprocessing,
             num_processes_segmentation_export=num_processes_export,
         )
-
         for result in sorted(Path(temp_dir).glob('*.nii.gz')):
             nii = nib.load(result)
             labels = _label_kidneys(np.asanyarray(nii.dataobj))
@@ -237,13 +211,11 @@ def kidney_dixon_batch(input_folder, output_folder, device=None,
             nib.save(out, output_folder / result.name)
 
     # Remove temporary
-    shutil.rmtree(input_folder_affine)
     shutil.rmtree(input_folder_swap)
 
 
 def _label_kidneys(output_array):
     """Convert raw nnU-Net labels to a label image (left=1, right=2)."""
-
     left_kidney, right_kidney = _kidney_masks(output_array)
     return (left_kidney + 2*right_kidney).astype(np.int16)
 
@@ -265,6 +237,7 @@ def _largest_cluster(array:np.ndarray)->np.ndarray:
     max_label = labels[size.index(np.amax(size))]
     # Return a mask corresponding to the largest feature
     return label_img==max_label
+
 
 def _kidney_masks(output_array:np.ndarray)->tuple:
     """Extract kidney masks from the output array of the UNETR

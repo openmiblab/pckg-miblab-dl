@@ -1,6 +1,5 @@
 import dbdicom as db
 import numpy as np
-import vreg
 
 import miblab_dl as dl
 from miblab_dl import kidney_dixon
@@ -19,12 +18,11 @@ def test_kidney_dixon():
     dixon_array = np.stack([v.values for v in volumes], axis=-1)
 
     kidney_labels = kidney_dixon(dixon_array, volumes[0].spacing, verbose=True)
-    assert np.sum(kidney_labels==1) == 70753
+    assert np.sum(kidney_labels==1) == 75843
 
 
 
 if __name__=='__main__':
-
     test_kidney_dixon()
     #test_kidney_dixon_unetr()
 
