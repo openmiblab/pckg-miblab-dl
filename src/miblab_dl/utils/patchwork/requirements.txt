@@ -1,0 +1,6 @@
+tensorflow
+numpy
+nibabel
+matplotlib
+connected-components-3d
+tf-keras
